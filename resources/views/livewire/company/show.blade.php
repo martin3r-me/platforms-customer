@@ -261,6 +261,52 @@
             </x-nx-section>
         @endif
 
+        {{-- ═══ Tätigkeiten (Soll-Matrix je Betrieb) ═══ --}}
+        @if($section === 'activities')
+            <x-nx-section icon="heroicon-o-identification" title="Tätigkeiten"
+                          description="Die Zeilen der Vorsorge-Matrix. Je Tätigkeit ein Vorsorge-Soll — jede Person erbt es. Klick öffnet die Tätigkeit."
+                          :hint="$companyActivities->count()">
+                @if($companyActivities->isEmpty())
+                    <x-nx-card>
+                        <x-nx-empty icon="heroicon-o-identification">
+                            Noch keine Tätigkeiten. Sie entstehen beim Anlegen einer Gefährdungsbeurteilung —
+                            oder lege sie dort an und pflege hier ihr Soll.
+                        </x-nx-empty>
+                    </x-nx-card>
+                @else
+                    <x-nx-card flush class="divide-y divide-[color:var(--nx-line)]">
+                        @foreach($companyActivities as $act)
+                            <a href="{{ route('customer.activities.show', $act->id) }}" wire:navigate
+                               class="flex items-start justify-between gap-3 px-4 py-3 hover:bg-[color:var(--nx-hover)]">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        @svg('heroicon-o-identification', 'w-4 h-4 text-[color:var(--nx-muted)] shrink-0')
+                                        <span class="text-sm font-medium text-[color:var(--nx-text)] truncate">{{ $act->name }}</span>
+                                        @if($act->kldb_code)
+                                            <span class="text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">KldB {{ $act->kldb_code }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                        @forelse($act->requirements as $r)
+                                            <span class="text-xs rounded-full px-2 py-0.5 bg-[color:var(--nx-hover)] text-[color:var(--nx-muted)]">
+                                                {{ $r->occasion?->title ?? ('Anlass #'.$r->occasion_id) }}
+                                            </span>
+                                        @empty
+                                            <span class="text-xs text-[color:var(--nx-faint)]">Kein Soll hinterlegt</span>
+                                        @endforelse
+                                    </div>
+                                </div>
+                                <span class="flex items-center gap-2 shrink-0 pt-0.5">
+                                    <span class="text-xs text-[color:var(--nx-faint)]">{{ $act->requirements->count() }} Soll</span>
+                                    @svg('heroicon-o-chevron-right', 'w-4 h-4 text-[color:var(--nx-faint)]')
+                                </span>
+                            </a>
+                        @endforeach
+                    </x-nx-card>
+                @endif
+            </x-nx-section>
+        @endif
+
         {{-- ═══ Betreuung (Platzhalter) ═══ --}}
         @if($section === 'care')
             <x-nx-section icon="heroicon-o-clipboard-document-check" title="Betreuung"

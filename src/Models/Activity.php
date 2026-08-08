@@ -62,6 +62,12 @@ class Activity extends Model
         return $this->hasMany(RiskAssessment::class, 'activity_id');
     }
 
+    /** Vorsorge-Soll (kuratierte Anforderungen, inkl. historisch geschlossene). */
+    public function requirements(): HasMany
+    {
+        return $this->hasMany(ActivityRequirement::class, 'activity_id');
+    }
+
     /** Betrieb = Org-Entity (lose, kein DB-FK). */
     public function organizationEntity(): BelongsTo
     {

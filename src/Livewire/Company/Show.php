@@ -161,7 +161,7 @@ class Show extends Component
                 ->get()
             : collect();
 
-        // Tätigkeiten dieses Betriebs (Soll-Matrix-Zeilen) — für das Anlege-Formular (Vorschläge).
+        // Tätigkeiten dieses Betriebs (Soll-Matrix-Zeilen) — für das GBU-Anlege-Formular (Vorschläge).
         $activities = $this->section === 'risk'
             ? \Platform\Customer\Models\Activity::query()
                 ->forTeam($team)
@@ -169,6 +169,18 @@ class Show extends Component
                 ->orderBy('name')
                 ->get()
             : collect();
+
+        // Tätigkeiten-Matrix (Section „Tätigkeiten"): je Tätigkeit das aktuelle Soll.
+        $companyActivities = collect();
+        if ($this->section === 'activities') {
+            $entityIds = Companies::subtreeIds($entity->id, $team);
+            $companyActivities = \Platform\Customer\Models\Activity::query()
+                ->forTeam($team)
+                ->whereIn('organization_entity_id', $entityIds)
+                ->with(['requirements' => fn ($q) => $q->whereNull('valid_until')->with('occasion')])
+                ->orderBy('name')
+                ->get();
+        }
 
         // Patienten: aus den Fachmodulen (Registry), über den Betrieb-Teilbaum. Nur Navigation.
         $patients = [];
@@ -189,10 +201,11 @@ class Show extends Component
             'entity'          => $entity,
             'parent'          => $parent,
             'children'        => $children,
-            'riskAssessments' => $riskAssessments,
-            'activities'      => $activities,
-            'patients'        => $patients,
-            'kartei'          => $kartei,
+            'riskAssessments'   => $riskAssessments,
+            'activities'        => $activities,
+            'companyActivities' => $companyActivities,
+            'patients'          => $patients,
+            'kartei'            => $kartei,
             'sections'        => CompanySections::all(),
             'crmProfile'      => \Platform\Customer\Support\CompanyProfile::crmForEntity($this->entityId),
             'crmDirectoryAvailable' => resolve(\Platform\Customer\Services\CompanyDirectoryRegistry::class)->available(),

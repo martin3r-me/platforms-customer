@@ -18,6 +18,7 @@ class CompanySections
             ['key' => 'overview',     'label' => 'Übersicht',                'icon' => 'heroicon-o-squares-2x2',              'route' => 'customer.companies.show'],
             ['key' => 'patients',     'label' => 'Patienten',                'icon' => 'heroicon-o-user-group',               'route' => 'customer.companies.patients'],
             ['key' => 'vorsorge',     'label' => 'Vorsorgekartei',           'icon' => 'heroicon-o-shield-check',             'route' => 'customer.companies.vorsorge'],
+            ['key' => 'activities',   'label' => 'Tätigkeiten',              'icon' => 'heroicon-o-identification',           'route' => 'customer.companies.activities'],
             ['key' => 'risk',         'label' => 'Gefährdungsbeurteilungen', 'icon' => 'heroicon-o-shield-exclamation',       'route' => 'customer.companies.risk-assessments'],
             ['key' => 'care',         'label' => 'Betreuung',                'icon' => 'heroicon-o-clipboard-document-check', 'route' => 'customer.companies.care'],
             ['key' => 'pricing',      'label' => 'Preise',                   'icon' => 'heroicon-o-banknotes',                'route' => 'customer.companies.pricing'],
