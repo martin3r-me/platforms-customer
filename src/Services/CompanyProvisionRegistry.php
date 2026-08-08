@@ -12,8 +12,8 @@ use Platform\Customer\Contracts\CompanyProvisionProvider;
  */
 class CompanyProvisionRegistry
 {
-    /** Rang für die Sortierung: Handlungsbedarf zuerst. */
-    private const RANK = ['overdue' => 0, 'open' => 1, 'due' => 2, 'ok' => 3];
+    /** Rang für die Sortierung: Handlungsbedarf zuerst („fehlt" = Soll ohne Vorsorge). */
+    private const RANK = ['overdue' => 0, 'missing' => 1, 'open' => 2, 'due' => 3, 'ok' => 4];
 
     /** @var array<int,CompanyProvisionProvider> */
     protected array $providers = [];
@@ -33,7 +33,7 @@ class CompanyProvisionRegistry
     {
         $empty = [
             'rows'             => [],
-            'counts'           => ['overdue' => 0, 'due' => 0, 'open' => 0, 'ok' => 0],
+            'counts'           => ['overdue' => 0, 'missing' => 0, 'due' => 0, 'open' => 0, 'ok' => 0],
             'employees_action' => 0,
             'employees_total'  => 0,
         ];
@@ -61,14 +61,14 @@ class CompanyProvisionRegistry
             return strcmp($a['next_due'] ?? '9999-99-99', $b['next_due'] ?? '9999-99-99');
         });
 
-        $counts = ['overdue' => 0, 'due' => 0, 'open' => 0, 'ok' => 0];
+        $counts = ['overdue' => 0, 'missing' => 0, 'due' => 0, 'open' => 0, 'ok' => 0];
         $actionPatients = [];
         foreach ($rows as $row) {
             $status = $row['status'] ?? 'ok';
             if (isset($counts[$status])) {
                 $counts[$status]++;
             }
-            if (in_array($status, ['overdue', 'due', 'open'], true) && !empty($row['patient_id'])) {
+            if (in_array($status, ['overdue', 'missing', 'due', 'open'], true) && !empty($row['patient_id'])) {
                 $actionPatients[(int) $row['patient_id']] = true;
             }
         }

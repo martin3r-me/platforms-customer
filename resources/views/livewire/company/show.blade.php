@@ -192,6 +192,7 @@
             @php
                 $statusMeta = [
                     'overdue' => ['label' => 'Überfällig', 'color' => '#b42318', 'bg' => 'rgba(180,35,24,.10)'],
+                    'missing' => ['label' => 'Fehlt',      'color' => '#7c3aed', 'bg' => 'rgba(124,58,237,.10)'],
                     'due'     => ['label' => 'Fällig',     'color' => '#b45309', 'bg' => 'rgba(180,83,9,.10)'],
                     'open'    => ['label' => 'Offen',      'color' => '#6b7280', 'bg' => 'rgba(107,114,128,.12)'],
                     'ok'      => ['label' => 'Aktuell',    'color' => '#15803d', 'bg' => 'rgba(21,128,61,.10)'],
@@ -213,7 +214,7 @@
                             <div class="text-sm text-[color:var(--nx-muted)]">mit Handlungsbedarf (überfällig, fällig oder offen)</div>
                         </div>
                         <div class="flex items-center gap-2">
-                            @foreach(['overdue','due','open'] as $s)
+                            @foreach(['overdue','missing','due','open'] as $s)
                                 <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                                       style="color:{{ $statusMeta[$s]['color'] }};background:{{ $statusMeta[$s]['bg'] }}">
                                     {{ $c[$s] }} {{ $statusMeta[$s]['label'] }}
