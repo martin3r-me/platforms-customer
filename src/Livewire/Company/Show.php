@@ -29,6 +29,7 @@ class Show extends Component
     public bool $showCreate = false;
     public string $newTitle = '';
     public string $newWorkArea = '';
+    public string $newActivity = '';
 
     // CRM-Verknüpfung (Steckbrief)
     public bool $showCrmLink = false;
@@ -104,14 +105,33 @@ class Show extends Component
             return;
         }
 
+        // Tätigkeit (Soll-Matrix-Zeile): am Betrieb wiederverwendet — findOrCreate je Name.
+        $activityName = trim($this->newActivity);
+        $activityId   = null;
+        if ($activityName !== '') {
+            $activity = \Platform\Customer\Models\Activity::query()
+                ->forTeam((int) Auth::user()->currentTeam->id)
+                ->where('organization_entity_id', $this->entityId)
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($activityName)])
+                ->first();
+
+            $activity ??= \Platform\Customer\Models\Activity::create([
+                'organization_entity_id' => $this->entityId,
+                'name'                   => $activityName,
+                'created_by_user_id'     => Auth::id(),
+            ]);
+            $activityId = $activity->id;
+        }
+
         RiskAssessment::create([
             'organization_entity_id' => $this->entityId,
             'title'                  => $title,
-            'work_area'              => trim($this->newWorkArea) ?: null,
+            'work_area'              => $activityName ?: (trim($this->newWorkArea) ?: null),
+            'activity_id'            => $activityId,
             'created_by_user_id'     => Auth::id(),
         ]);
 
-        $this->reset(['newTitle', 'newWorkArea']);
+        $this->reset(['newTitle', 'newWorkArea', 'newActivity']);
         $this->showCreate = false;
     }
 
@@ -136,7 +156,17 @@ class Show extends Component
             ? RiskAssessment::query()
                 ->forTeam($team)
                 ->where('organization_entity_id', $entity->id)
+                ->with('activity')
                 ->orderByDesc('id')
+                ->get()
+            : collect();
+
+        // Tätigkeiten dieses Betriebs (Soll-Matrix-Zeilen) — für das Anlege-Formular (Vorschläge).
+        $activities = $this->section === 'risk'
+            ? \Platform\Customer\Models\Activity::query()
+                ->forTeam($team)
+                ->where('organization_entity_id', $entity->id)
+                ->orderBy('name')
                 ->get()
             : collect();
 
@@ -160,6 +190,7 @@ class Show extends Component
             'parent'          => $parent,
             'children'        => $children,
             'riskAssessments' => $riskAssessments,
+            'activities'      => $activities,
             'patients'        => $patients,
             'kartei'          => $kartei,
             'sections'        => CompanySections::all(),

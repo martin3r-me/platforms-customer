@@ -28,6 +28,7 @@ class RiskAssessment extends Model
         'organization_entity_id',
         'title',
         'work_area',
+        'activity_id',
         'assessed_on',
         'next_review',
         'status',
@@ -91,6 +92,12 @@ class RiskAssessment extends Model
     public function hazards(): HasMany
     {
         return $this->hasMany(Hazard::class, 'risk_assessment_id');
+    }
+
+    /** Tätigkeit (Soll-Matrix-Zeile), der diese GBU zugeordnet ist — lose, kein DB-FK. */
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(Activity::class, 'activity_id');
     }
 
     /**

@@ -130,7 +130,12 @@
                                 <span class="flex items-center gap-2 min-w-0">
                                     @svg('heroicon-o-shield-exclamation', 'w-4 h-4 text-[color:var(--nx-muted)]')
                                     <span class="truncate text-[color:var(--nx-text)]">{{ $ra->title ?? 'Ohne Titel' }}</span>
-                                    @if($ra->work_area)
+                                    @if($ra->activity)
+                                        <span class="inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5 bg-[color:var(--nx-hover)] text-[color:var(--nx-muted)]">
+                                            @svg('heroicon-o-identification', 'w-3 h-3')
+                                            {{ $ra->activity->name }}
+                                        </span>
+                                    @elseif($ra->work_area)
                                         <span class="text-xs text-[color:var(--nx-faint)]">{{ $ra->work_area }}</span>
                                     @endif
                                 </span>
@@ -298,7 +303,23 @@
         <x-slot name="header">Neue Gefährdungsbeurteilung</x-slot>
         <div class="space-y-4">
             <x-nx-input-text name="newTitle" label="Titel" wire:model="newTitle" required />
-            <x-nx-input-text name="newWorkArea" label="Arbeitsbereich (optional)" wire:model="newWorkArea" />
+            <div>
+                <x-nx-input-text name="newActivity" label="Tätigkeit" wire:model="newActivity"
+                                 placeholder="z.B. Schweißer, Staplerfahrer, Büro …" />
+                @if($activities->isNotEmpty())
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        @foreach($activities as $act)
+                            <button type="button" wire:click="$set('newActivity', @js($act->name))"
+                                    class="text-xs rounded-full px-2.5 py-1 border border-[color:var(--nx-line)] text-[color:var(--nx-muted)] hover:bg-[color:var(--nx-hover)]">
+                                {{ $act->name }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+                <p class="mt-1.5 text-xs text-[color:var(--nx-faint)]">
+                    Die Tätigkeit ist die Zeile der Vorsorge-Matrix — ihre Gefährdungen ergeben das Soll je Person.
+                </p>
+            </div>
             <p class="text-xs text-[color:var(--nx-muted)]">
                 Wird automatisch an „{{ $entity->name }}" im Organization-Graphen verknüpft.
             </p>
