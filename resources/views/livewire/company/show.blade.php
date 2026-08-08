@@ -182,6 +182,80 @@
             </x-nx-section>
         @endif
 
+        {{-- ═══ Vorsorgekartei (Betrieb → Vorsorge-Fälligkeiten) ═══ --}}
+        @if($section === 'vorsorge' && $kartei)
+            @php
+                $statusMeta = [
+                    'overdue' => ['label' => 'Überfällig', 'color' => '#b42318', 'bg' => 'rgba(180,35,24,.10)'],
+                    'due'     => ['label' => 'Fällig',     'color' => '#b45309', 'bg' => 'rgba(180,83,9,.10)'],
+                    'open'    => ['label' => 'Offen',      'color' => '#6b7280', 'bg' => 'rgba(107,114,128,.12)'],
+                    'ok'      => ['label' => 'Aktuell',    'color' => '#15803d', 'bg' => 'rgba(21,128,61,.10)'],
+                ];
+                $c = $kartei['counts'];
+            @endphp
+            <x-nx-section icon="heroicon-o-shield-check" title="Vorsorgekartei"
+                          description="Arbeitsmedizinische Vorsorge je Beschäftigtem (inkl. Abteilungen) — wer muss zum Termin? Klick springt in die Akte."
+                          :hint="$kartei['employees_action'].' / '.$kartei['employees_total']">
+
+                {{-- Kopfzahl: X von Y müssen zur Vorsorge --}}
+                <x-nx-card>
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <div class="text-2xl font-semibold text-[color:var(--nx-text)]">
+                                {{ $kartei['employees_action'] }}
+                                <span class="text-[color:var(--nx-muted)] text-base font-normal">von {{ $kartei['employees_total'] }} Beschäftigten</span>
+                            </div>
+                            <div class="text-sm text-[color:var(--nx-muted)]">mit Handlungsbedarf (überfällig, fällig oder offen)</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            @foreach(['overdue','due','open'] as $s)
+                                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                                      style="color:{{ $statusMeta[$s]['color'] }};background:{{ $statusMeta[$s]['bg'] }}">
+                                    {{ $c[$s] }} {{ $statusMeta[$s]['label'] }}
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                </x-nx-card>
+
+                @if(empty($kartei['rows']))
+                    <x-nx-card>
+                        <x-nx-empty icon="heroicon-o-shield-check">
+                            Keine Vorsorgen an diesem Betrieb erfasst. Vorsorgen entstehen aus der Gefährdungsbeurteilung oder je Beschäftigtem im Arbeitsmedizin-Modul.
+                        </x-nx-empty>
+                    </x-nx-card>
+                @else
+                    <x-nx-card flush class="divide-y divide-[color:var(--nx-line)]">
+                        @foreach($kartei['rows'] as $r)
+                            <a href="{{ $r['url'] }}" wire:navigate
+                               class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[color:var(--nx-hover)]">
+                                <span class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-2 h-2 rounded-full shrink-0"
+                                          style="background:{{ ($statusMeta[$r['status']] ?? $statusMeta['ok'])['color'] }}"></span>
+                                    <span class="truncate text-[color:var(--nx-text)]">{{ $r['patient_name'] }}</span>
+                                    @if(!empty($r['position']))
+                                        <span class="text-xs text-[color:var(--nx-faint)] shrink-0">{{ $r['position'] }}</span>
+                                    @endif
+                                </span>
+                                <span class="flex items-center gap-3 shrink-0">
+                                    @if(!empty($r['occasion']))
+                                        <span class="hidden md:inline text-xs text-[color:var(--nx-muted)] truncate max-w-[16rem]">{{ $r['occasion'] }}</span>
+                                    @endif
+                                    @if(!empty($r['care_type_label']))
+                                        <span class="hidden sm:inline text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">{{ $r['care_type_label'] }}</span>
+                                    @endif
+                                    <span class="text-xs tabular-nums" style="color:{{ ($statusMeta[$r['status']] ?? $statusMeta['ok'])['color'] }}">
+                                        {{ $r['next_due'] ? \Illuminate\Support\Carbon::parse($r['next_due'])->format('d.m.Y') : 'offen' }}
+                                    </span>
+                                    @svg('heroicon-o-chevron-right', 'w-4 h-4 text-[color:var(--nx-faint)]')
+                                </span>
+                            </a>
+                        @endforeach
+                    </x-nx-card>
+                @endif
+            </x-nx-section>
+        @endif
+
         {{-- ═══ Betreuung (Platzhalter) ═══ --}}
         @if($section === 'care')
             <x-nx-section icon="heroicon-o-clipboard-document-check" title="Betreuung"

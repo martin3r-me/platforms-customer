@@ -23,6 +23,9 @@ class CustomerServiceProvider extends ServiceProvider
 
         // Registry, in die Fachmodule ihre Betrieb→Patienten-Provider eintragen.
         $this->app->singleton(\Platform\Customer\Services\CompanyPatientRegistry::class);
+
+        // Registry für die Vorsorgekartei (Betrieb→Vorsorge-Fälligkeiten), von Fachmodulen befüllt.
+        $this->app->singleton(\Platform\Customer\Services\CompanyProvisionRegistry::class);
         $this->app->singleton(\Platform\Customer\Services\CompanyDirectoryRegistry::class);
     }
 

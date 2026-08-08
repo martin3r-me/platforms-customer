@@ -10,6 +10,7 @@ use Platform\Customer\Models\RiskAssessment;
 use Platform\Customer\Support\Companies;
 use Platform\Customer\Support\CompanySections;
 use Platform\Customer\Services\CompanyPatientRegistry;
+use Platform\Customer\Services\CompanyProvisionRegistry;
 
 /**
  * Betrieb/Abteilung-Detail — eine Komponente, mehrere EIGENE Routen. Der Abschnitt
@@ -146,12 +147,21 @@ class Show extends Component
             $patients = resolve(CompanyPatientRegistry::class)->patientsFor($entityIds, $team);
         }
 
+        // Vorsorgekartei: aggregierte Fälligkeiten des Betrieb-Teilbaums („X von Y müssen zum Termin").
+        $kartei = null;
+        if ($this->section === 'vorsorge') {
+            $entityIds = Companies::subtreeIds($entity->id, $team);
+            $kartei = resolve(CompanyProvisionRegistry::class)->summaryFor($entityIds, $team);
+            $kartei['employees_total'] = count(resolve(CompanyPatientRegistry::class)->patientsFor($entityIds, $team));
+        }
+
         return view('customer::livewire.company.show', [
             'entity'          => $entity,
             'parent'          => $parent,
             'children'        => $children,
             'riskAssessments' => $riskAssessments,
             'patients'        => $patients,
+            'kartei'          => $kartei,
             'sections'        => CompanySections::all(),
             'crmProfile'      => \Platform\Customer\Support\CompanyProfile::crmForEntity($this->entityId),
             'crmDirectoryAvailable' => resolve(\Platform\Customer\Services\CompanyDirectoryRegistry::class)->available(),
