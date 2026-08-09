@@ -164,7 +164,11 @@ class Show extends Component
         $created = 0;
         $unresolved = [];
         foreach (($tpl['requirements'] ?? []) as $req) {
-            $occasionId = $this->resolveOccasionByTitle((string) ($req['occasion_title'] ?? ''), $team);
+            $occasionId = $this->resolveOccasionByTitle(
+                (string) ($req['occasion_title'] ?? ''),
+                (string) ($req['care_type'] ?? ''),
+                $team,
+            );
             if (!$occasionId) {
                 $unresolved[] = $req['occasion_title'] ?? '?';
                 continue;
@@ -197,16 +201,26 @@ class Show extends Component
         $this->dispatch('toast', message: $msg, type: !empty($unresolved) ? 'info' : 'success');
     }
 
-    /** Anlass-Titel-Fragment → arbmedvv-Anlass-ID DIESES Teams (Fuzzy über den Titel). */
-    protected function resolveOccasionByTitle(string $title, int $team): ?int
+    /**
+     * Anlass-Titel-Fragment → arbmedvv-Anlass-ID DIESES Teams (Fuzzy über den Titel).
+     * Bei mehreren Treffern (z.B. Lärm obere/untere) gewinnt der mit passender Vorsorgeart —
+     * so trifft die Vorlage die richtige Variante (Pflicht vs. Angebot).
+     */
+    protected function resolveOccasionByTitle(string $title, string $careType, int $team): ?int
     {
         $title = trim($title);
         if ($title === '' || !class_exists(\Platform\Arbmedvv\Models\Occasion::class)) {
             return null;
         }
-        $id = \Platform\Arbmedvv\Models\Occasion::query()->where('team_id', $team)
-            ->whereRaw('LOWER(title) LIKE ?', ['%' . mb_strtolower($title) . '%'])
-            ->orderBy('id')->value('id');
+
+        $base = \Platform\Arbmedvv\Models\Occasion::query()->where('team_id', $team)
+            ->whereRaw('LOWER(title) LIKE ?', ['%' . mb_strtolower($title) . '%']);
+
+        // Erst care_type-genau, sonst irgendein Titel-Treffer.
+        $id = $careType !== ''
+            ? ((clone $base)->where('care_type', $careType)->orderBy('id')->value('id') ?? $base->orderBy('id')->value('id'))
+            : $base->orderBy('id')->value('id');
+
         return $id ? (int) $id : null;
     }
 
