@@ -117,6 +117,55 @@
                 @endforelse
 
                 @if(!$assessment->isClosed())
+                {{-- KI-Vorschlag (sifa): Freitext → Vorsorge-Anlässe → übernehmen --}}
+                @php
+                    $careLabels = ['mandatory' => 'Pflicht', 'offered' => 'Angebot', 'request' => 'Wunsch', 'follow_up' => 'Nachgehend'];
+                @endphp
+                <div class="px-4 py-4 border-b border-[color:var(--nx-line)] space-y-3">
+                    <div class="flex items-center gap-2">
+                        @svg('heroicon-o-sparkles', 'w-4 h-4 text-[color:var(--nx-muted)]')
+                        <span class="text-xs font-semibold uppercase tracking-wide text-[color:var(--nx-faint)]">KI-Vorschlag (sifa)</span>
+                    </div>
+                    <p class="text-xs text-[color:var(--nx-muted)]">
+                        Tätigkeit/Exposition frei beschreiben — sifa schlägt passende Vorsorge-Anlässe vor, du übernimmst sie als Gefährdung.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <div class="flex-1">
+                            <x-nx-input-text name="probe" wire:model="probe"
+                                             placeholder="z.B. Schweißen an Chrom-Nickel-Stahl, hoher Lärm, Atemschutz …" />
+                        </div>
+                        <x-nx-button variant="secondary" size="sm" wire:click="suggestHazards" wire:loading.attr="disabled">
+                            @svg('heroicon-o-sparkles', 'w-4 h-4')
+                            <span wire:loading.remove wire:target="suggestHazards">Vorschlagen</span>
+                            <span wire:loading wire:target="suggestHazards">…</span>
+                        </x-nx-button>
+                    </div>
+                    @if($probed)
+                        <div class="space-y-1.5">
+                            @forelse($candidates as $c)
+                                <div class="flex items-center justify-between gap-3 rounded-md border border-[color:var(--nx-line)] px-3 py-2">
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <span class="text-sm text-[color:var(--nx-text)] truncate">{{ $c['label'] ?? '' }}</span>
+                                        @if(!empty($c['care_type']))
+                                            <span class="text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">{{ $careLabels[$c['care_type']] ?? $c['care_type'] }}</span>
+                                        @endif
+                                        <span class="text-xs text-[color:var(--nx-faint)] tabular-nums">{{ number_format(($c['confidence'] ?? 0) * 100, 0) }} %</span>
+                                    </span>
+                                    @if(!empty($c['ref']))
+                                        <button type="button"
+                                                wire:click="adoptSuggestion({{ (int) $c['ref'] }}, '{{ $c['care_type'] ?? '' }}', @js($c['label'] ?? ''))"
+                                                class="text-xs text-[color:var(--nx-accent,#2563eb)] hover:underline shrink-0">Übernehmen</button>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-sm text-[color:var(--nx-muted)]">
+                                    Keine Treffer — Kontext konkreter fassen, oder der Korpus ist noch nicht indexiert (sifa-Dashboard).
+                                </p>
+                            @endforelse
+                        </div>
+                    @endif
+                </div>
+
                 {{-- Gefährdung erfassen --}}
                 @php
                     $p = (int) ($newHazard['probability'] ?? 0);

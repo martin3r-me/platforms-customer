@@ -34,9 +34,80 @@ class Show extends Component
         'care_type'    => '',   // Pflicht/Angebot/Wunsch
     ];
 
+    /** KI-Vorschlag (sifa): Freitext → rangierte Anlass-Kandidaten → übernehmen. */
+    public string $probe = '';
+    public array $candidates = [];
+    public bool $probed = false;
+
     public function mount(int $riskAssessment): void
     {
         $this->assessmentId = $this->resolve($riskAssessment)->id;
+    }
+
+    /** Kontext an den sifa-Dienst (Port) → Kandidaten. */
+    public function suggestHazards(): void
+    {
+        $team = (int) Auth::user()->currentTeam->id;
+        $ctx  = trim($this->probe);
+        $this->candidates = $ctx === ''
+            ? []
+            : resolve(\Platform\Core\Contracts\SuggestionProvider::class)->suggest($team, $ctx, ['limit' => 8]);
+        $this->probed = true;
+    }
+
+    /** Vorschlag als Gefährdung übernehmen (mit Anlass-Brücke arbmedvv → Vorsorge). */
+    public function adoptSuggestion(int $occasionId, string $careType, string $title): void
+    {
+        $assessment = $this->resolve($this->assessmentId);
+        if ($assessment->isClosed() || $occasionId <= 0) {
+            return;
+        }
+        $team = (int) $assessment->team_id;
+
+        $exists = Hazard::query()->forTeam($team)
+            ->where('risk_assessment_id', $assessment->id)
+            ->where('catalog_type', 'arbmedvv_occasion')
+            ->where('catalog_id', $occasionId)->exists();
+        if ($exists) {
+            $this->dispatch('toast', message: 'Anlass ist bereits als Gefährdung erfasst.', type: 'info');
+            return;
+        }
+
+        Hazard::create([
+            'team_id'            => $team,
+            'risk_assessment_id' => $assessment->id,
+            'category'           => $this->categoryFromOccasion($occasionId, $team),
+            'description'        => $title !== '' ? $title : ('Anlass #' . $occasionId),
+            'probability'        => 3,
+            'severity'           => 3,
+            'status'             => HazardStatus::Open->value,
+            'catalog_type'       => 'arbmedvv_occasion',
+            'catalog_id'         => $occasionId,
+            'care_type'          => in_array($careType, ['mandatory', 'offered', 'request', 'follow_up'], true) ? $careType : 'mandatory',
+        ]);
+
+        // Übernommenen Kandidaten aus der Liste nehmen.
+        $this->candidates = array_values(array_filter($this->candidates, fn ($c) => (int) ($c['ref'] ?? 0) !== $occasionId));
+        $this->dispatch('toast', message: 'Übernommen: ' . $title, type: 'success');
+    }
+
+    /** arbmedvv-Anlass-section → GDA-Gefährdungskategorie. */
+    protected function categoryFromOccasion(int $occasionId, int $team): string
+    {
+        $map = [
+            'hazardous_substances' => 'hazardous_substances',
+            'biological_agents'    => 'biological',
+            'physical_agents'      => 'physical',
+            'other'                => 'work_environment',
+        ];
+        if (class_exists(\Platform\Arbmedvv\Models\Occasion::class)) {
+            $section = \Platform\Arbmedvv\Models\Occasion::query()
+                ->where('team_id', $team)->whereKey($occasionId)->value('section');
+            if (is_string($section) && isset($map[$section])) {
+                return $map[$section];
+            }
+        }
+        return 'work_environment';
     }
 
     protected function resolve(int $id): RiskAssessment
