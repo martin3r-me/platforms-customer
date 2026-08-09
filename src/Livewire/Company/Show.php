@@ -31,6 +31,8 @@ class Show extends Component
     public string $newWorkArea = '';
     public string $newActivity = '';
 
+    public bool $showTemplateModal = false;
+
     // CRM-Verknüpfung (Steckbrief)
     public bool $showCrmLink = false;
     public string $crmSearch = '';
@@ -135,6 +137,79 @@ class Show extends Component
         $this->showCreate = false;
     }
 
+    /**
+     * Tätigkeit aus einer sifa-Vorlage anlegen (Onboarding-Turbo): Vorlage → Activity + Soll,
+     * Anlässe per Titel auf die arbmedvv-Anlässe DIESES Teams aufgelöst. Consumer des Ports.
+     */
+    public function applyTemplate(string $key): void
+    {
+        $team = (int) Auth::user()->currentTeam->id;
+
+        $tpl = resolve(\Platform\Core\Contracts\TemplateProvider::class)->template($team, $key);
+        if (!$tpl) {
+            return;
+        }
+
+        // findOrCreate Tätigkeit am Betrieb (kein Doppeln bei erneutem Anwenden).
+        $activity = \Platform\Customer\Models\Activity::query()->forTeam($team)
+            ->where('organization_entity_id', $this->entityId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($tpl['name'])])->first()
+            ?? \Platform\Customer\Models\Activity::create([
+                'organization_entity_id' => $this->entityId,
+                'name'                   => $tpl['name'],
+                'kldb_code'              => $tpl['kldb_code'] ?? null,
+                'created_by_user_id'     => Auth::id(),
+            ]);
+
+        $created = 0;
+        $unresolved = [];
+        foreach (($tpl['requirements'] ?? []) as $req) {
+            $occasionId = $this->resolveOccasionByTitle((string) ($req['occasion_title'] ?? ''), $team);
+            if (!$occasionId) {
+                $unresolved[] = $req['occasion_title'] ?? '?';
+                continue;
+            }
+            $exists = \Platform\Customer\Models\ActivityRequirement::query()->forTeam($team)->current()
+                ->where('activity_id', $activity->id)
+                ->where('occasion_type', 'arbmedvv_occasion')
+                ->where('occasion_id', $occasionId)->exists();
+            if ($exists) {
+                continue;
+            }
+            \Platform\Customer\Models\ActivityRequirement::create([
+                'team_id'            => $team,
+                'activity_id'        => $activity->id,
+                'occasion_type'      => 'arbmedvv_occasion',
+                'occasion_id'        => $occasionId,
+                'care_type'          => $req['care_type'] ?? 'mandatory',
+                'source'             => 'template',
+                'created_by_user_id' => Auth::id(),
+            ]);
+            $created++;
+        }
+
+        $this->showTemplateModal = false;
+        $name = $tpl['name'];
+        $msg = "Vorlage '{$name}' angewendet: {$created} Anforderung(en).";
+        if (!empty($unresolved)) {
+            $msg .= ' Nicht im Anlass-Katalog gefunden: ' . implode(', ', $unresolved) . '.';
+        }
+        $this->dispatch('toast', message: $msg, type: !empty($unresolved) ? 'info' : 'success');
+    }
+
+    /** Anlass-Titel-Fragment → arbmedvv-Anlass-ID DIESES Teams (Fuzzy über den Titel). */
+    protected function resolveOccasionByTitle(string $title, int $team): ?int
+    {
+        $title = trim($title);
+        if ($title === '' || !class_exists(\Platform\Arbmedvv\Models\Occasion::class)) {
+            return null;
+        }
+        $id = \Platform\Arbmedvv\Models\Occasion::query()->where('team_id', $team)
+            ->whereRaw('LOWER(title) LIKE ?', ['%' . mb_strtolower($title) . '%'])
+            ->orderBy('id')->value('id');
+        return $id ? (int) $id : null;
+    }
+
     public function render()
     {
         $team = (int) Auth::user()->currentTeam->id;
@@ -172,6 +247,7 @@ class Show extends Component
 
         // Tätigkeiten-Matrix (Section „Tätigkeiten"): je Tätigkeit das aktuelle Soll.
         $companyActivities = collect();
+        $activityTemplates = [];
         if ($this->section === 'activities') {
             $entityIds = Companies::subtreeIds($entity->id, $team);
             $companyActivities = \Platform\Customer\Models\Activity::query()
@@ -180,6 +256,13 @@ class Show extends Component
                 ->with(['requirements' => fn ($q) => $q->whereNull('valid_until')->with('occasion')])
                 ->orderBy('name')
                 ->get();
+
+            // Vorlagen aus dem sifa-Port (Ports & Adapters) — guarded, falls kein Adapter.
+            try {
+                $activityTemplates = resolve(\Platform\Core\Contracts\TemplateProvider::class)->templates($team);
+            } catch (\Throwable $e) {
+                $activityTemplates = [];
+            }
         }
 
         // Patienten: aus den Fachmodulen (Registry), über den Betrieb-Teilbaum. Nur Navigation.
@@ -204,6 +287,7 @@ class Show extends Component
             'riskAssessments'   => $riskAssessments,
             'activities'        => $activities,
             'companyActivities' => $companyActivities,
+            'activityTemplates' => $activityTemplates,
             'patients'          => $patients,
             'kartei'            => $kartei,
             'sections'        => CompanySections::all(),

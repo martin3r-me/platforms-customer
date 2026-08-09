@@ -21,6 +21,12 @@
                     <span>Neue Gefährdungsbeurteilung</span>
                 </x-nx-button>
             @endif
+            @if($section === 'activities' && !empty($activityTemplates))
+                <x-nx-button variant="primary" size="sm" wire:click="$set('showTemplateModal', true)">
+                    @svg('heroicon-o-sparkles', 'w-4 h-4')
+                    <span>Aus Vorlage</span>
+                </x-nx-button>
+            @endif
         </x-ui-page-actionbar>
     </x-slot>
 
@@ -375,6 +381,37 @@
             <div class="flex justify-end gap-3">
                 <x-nx-button variant="ghost" wire:click="$set('showCreate', false)">Abbrechen</x-nx-button>
                 <x-nx-button variant="primary" wire:click="createRiskAssessment">Anlegen</x-nx-button>
+            </div>
+        </x-slot>
+    </x-nx-modal>
+
+    {{-- Tätigkeit aus sifa-Vorlage anlegen (Onboarding-Turbo) --}}
+    <x-nx-modal wire:model="showTemplateModal" size="md">
+        <x-slot name="header">Tätigkeit aus Vorlage</x-slot>
+        <p class="text-sm text-[color:var(--nx-muted)] mb-3">
+            Kuratierte Tätigkeits-Vorlagen (sifa). Anwenden legt die Tätigkeit am Betrieb an und
+            übernimmt das Soll — die Anlässe werden auf euren Katalog aufgelöst.
+        </p>
+        <div class="space-y-1.5 max-h-[22rem] overflow-y-auto">
+            @foreach(($activityTemplates ?? []) as $tpl)
+                <div class="flex items-center justify-between gap-3 rounded-[var(--nx-radius,8px)] border border-[color:var(--nx-line)] px-3 py-2.5">
+                    <span class="flex items-center gap-2 min-w-0">
+                        @svg('heroicon-o-identification', 'w-4 h-4 text-[color:var(--nx-muted)] shrink-0')
+                        <span class="text-sm text-[color:var(--nx-text)] truncate">{{ $tpl['name'] }}</span>
+                        @if(!empty($tpl['branch']))
+                            <span class="text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">{{ $tpl['branch'] }}</span>
+                        @endif
+                        @if(!empty($tpl['kldb_code']))
+                            <span class="text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">KldB {{ $tpl['kldb_code'] }}</span>
+                        @endif
+                    </span>
+                    <x-nx-button variant="secondary" size="sm" wire:click="applyTemplate('{{ $tpl['key'] }}')">Anwenden</x-nx-button>
+                </div>
+            @endforeach
+        </div>
+        <x-slot name="footer">
+            <div class="flex justify-end">
+                <x-nx-button variant="ghost" wire:click="$set('showTemplateModal', false)">Schließen</x-nx-button>
             </div>
         </x-slot>
     </x-nx-modal>
