@@ -446,7 +446,7 @@
 
         {{-- ═══ Betreuung (Platzhalter) ═══ --}}
         @if($section === 'care')
-            <x-nx-section icon="heroicon-o-clipboard-document-check" title="Betreuung"
+            <x-nx-section icon="heroicon-o-clipboard-document-check" title="Betreuung" hint="in Arbeit"
                           description="Betreuungsvertrag & arbeitsmedizinischer Betreuungsstatus (ArbMedVV).">
                 <x-nx-card>
                     <x-nx-empty icon="heroicon-o-clipboard-document-check">
@@ -458,7 +458,7 @@
 
         {{-- ═══ Preise (Platzhalter) ═══ --}}
         @if($section === 'pricing')
-            <x-nx-section icon="heroicon-o-banknotes" title="Preise & Konditionen"
+            <x-nx-section icon="heroicon-o-banknotes" title="Preise & Konditionen" hint="in Arbeit"
                           description="Preisschienen und Konditionen je Betrieb.">
                 <x-nx-card>
                     <x-nx-empty icon="heroicon-o-banknotes">
@@ -470,7 +470,7 @@
 
         {{-- ═══ Begehungen (Platzhalter) ═══ --}}
         @if($section === 'inspections')
-            <x-nx-section icon="heroicon-o-clipboard-document-list" title="Begehungen"
+            <x-nx-section icon="heroicon-o-clipboard-document-list" title="Begehungen" hint="in Arbeit"
                           description="Betriebsbegehungen mit Protokoll und Fristen.">
                 <x-nx-card>
                     <x-nx-empty icon="heroicon-o-clipboard-document-list">
@@ -570,9 +570,13 @@
                                'flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition',
                                'bg-[color:var(--nx-active)] text-[color:var(--nx-text)] font-semibold' => $section === $s['key'],
                                'text-[color:var(--nx-text)] hover:bg-[color:var(--nx-hover)]' => $section !== $s['key'],
+                               'opacity-60' => !empty($s['placeholder']) && $section !== $s['key'],
                            ])>
                             @svg($s['icon'], 'w-4 h-4')
                             <span>{{ $s['label'] }}</span>
+                            @if(!empty($s['placeholder']))
+                                <span class="ml-auto text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)] border border-[color:var(--nx-line)] rounded px-1.5 py-0.5">in Arbeit</span>
+                            @endif
                         </a>
                     @endforeach
                 </div>
