@@ -307,7 +307,7 @@
                                     </span>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <x-nx-button variant="primary" size="sm" :href="$cellDetail['url']" wire:navigate>Zur Akte</x-nx-button>
+                                    <x-nx-button variant="primary" size="sm" :href="$cellDetail['url'].'?ret_company='.$entity->id" wire:navigate>Zur Akte</x-nx-button>
                                     <x-nx-button variant="ghost" size="sm" wire:click="closeCell">Schließen</x-nx-button>
                                 </div>
                             </div>
@@ -366,7 +366,7 @@
                                                 <div class="who"><div class="n">{{ $r['patient_name'] }}</div><div class="r">{{ $r['position'] ?? '—' }}</div></div>
                                                 <div class="an">{{ $r['occasion'] ?? '—' }} <span class="text-[color:var(--nx-faint)]">· {{ $r['care_type_label'] ?? '' }}</span></div>
                                                 <span class="kchip {{ ($r['status'] ?? '') === 'missing' ? 'miss' : '' }}" style="color:{{ $m['color'] }};background:{{ $m['bg'] }}"><span class="d" style="background:{{ $m['color'] }}"></span><span class="t">{{ $m['label'] }}</span></span>
-                                                <a href="{{ $r['url'] }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
+                                                <a href="{{ $r['url'] }}?ret_company={{ $entity->id }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
                                             </div>
                                         @endforeach
                                     </x-nx-card>
@@ -388,7 +388,7 @@
                                         <div class="who"><div class="n">{{ $r['patient_name'] }}</div><div class="r">{{ $r['position'] ?? '—' }}</div></div>
                                         <div class="an">{{ $r['occasion'] ?? '—' }} <span class="text-[color:var(--nx-faint)]">· {{ $r['care_type_label'] ?? '' }}</span></div>
                                         <div class="text-sm font-bold text-[#b42318] tabular-nums">seit {{ $fmt($r['next_due'] ?? null) ?? '—' }}</div>
-                                        <a href="{{ $r['url'] }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
+                                        <a href="{{ $r['url'] }}?ret_company={{ $entity->id }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
                                     </div>
                                 @endforeach
                             @endif
