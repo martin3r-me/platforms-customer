@@ -33,6 +33,29 @@ class Show extends Component
 
     public bool $showTemplateModal = false;
 
+    // Vorsorgekartei — Perspektive (matrix|zeit|ueber) + Zell-Drill-in
+    public string $karteiView = 'matrix';
+    public ?int $cellPatient = null;
+    public ?string $cellOccasion = null;
+
+    public function setKarteiView(string $v): void
+    {
+        $this->karteiView = in_array($v, ['matrix', 'zeit', 'ueber'], true) ? $v : 'matrix';
+        $this->closeCell();
+    }
+
+    public function openCell(int $patientId, string $occasion): void
+    {
+        $this->cellPatient = $patientId;
+        $this->cellOccasion = $occasion;
+    }
+
+    public function closeCell(): void
+    {
+        $this->cellPatient = null;
+        $this->cellOccasion = null;
+    }
+
     // CRM-Verknüpfung (Steckbrief)
     public bool $showCrmLink = false;
     public string $crmSearch = '';

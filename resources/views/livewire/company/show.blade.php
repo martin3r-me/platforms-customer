@@ -197,19 +197,63 @@
         @if($section === 'vorsorge' && $kartei)
             @php
                 $statusMeta = [
-                    'overdue' => ['label' => 'Überfällig', 'color' => '#b42318', 'bg' => 'rgba(180,35,24,.10)'],
-                    'missing' => ['label' => 'Fehlt',      'color' => '#7c3aed', 'bg' => 'rgba(124,58,237,.10)'],
-                    'due'     => ['label' => 'Fällig',     'color' => '#b45309', 'bg' => 'rgba(180,83,9,.10)'],
-                    'open'    => ['label' => 'Offen',      'color' => '#6b7280', 'bg' => 'rgba(107,114,128,.12)'],
-                    'ok'      => ['label' => 'Aktuell',    'color' => '#15803d', 'bg' => 'rgba(21,128,61,.10)'],
+                    'overdue' => ['label' => 'überfällig', 'color' => '#b42318', 'bg' => 'rgba(180,35,24,.10)'],
+                    'missing' => ['label' => 'fehlt',      'color' => '#7c3aed', 'bg' => 'transparent'],
+                    'due'     => ['label' => 'fällig',     'color' => '#b45309', 'bg' => 'rgba(180,83,9,.10)'],
+                    'open'    => ['label' => 'offen',      'color' => '#6b7280', 'bg' => 'rgba(107,114,128,.12)'],
+                    'ok'      => ['label' => 'aktuell',    'color' => '#15803d', 'bg' => 'rgba(21,128,61,.10)'],
                 ];
-                $c = $kartei['counts'];
+                $c   = $kartei['counts'];
+                $fmt = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('m/Y') : null;
+
+                // Pivot der vorhandenen Zeilen → Belegschafts-Matrix
+                $rows = $kartei['rows'];
+                $vkPatients = []; $vkOccasions = []; $vkCells = [];
+                foreach ($rows as $r) {
+                    $pid = (int) ($r['patient_id'] ?? 0);
+                    $occ = $r['occasion'] ?: '—';
+                    $vkPatients[$pid] ??= ['id' => $pid, 'name' => $r['patient_name'], 'position' => $r['position'] ?? null];
+                    $vkOccasions[$occ] = true;
+                    $vkCells[$pid][$occ] = $r;
+                }
+                uasort($vkPatients, fn ($a, $b) => strcmp($a['name'], $b['name']));
+                ksort($vkOccasions); $vkOccasions = array_keys($vkOccasions);
+                $vkPatients = array_values($vkPatients);
+
+                $vkUeber = array_values(array_filter($rows, fn ($r) => ($r['status'] ?? '') === 'overdue'));
+                usort($vkUeber, fn ($a, $b) => strcmp((string) ($a['next_due'] ?? ''), (string) ($b['next_due'] ?? '')));
+                $vkDue = array_values(array_filter($rows, fn ($r) => ($r['status'] ?? '') === 'due'));
+                usort($vkDue, fn ($a, $b) => strcmp((string) ($a['next_due'] ?? ''), (string) ($b['next_due'] ?? '')));
+                $vkGap = array_values(array_filter($rows, fn ($r) => in_array($r['status'] ?? '', ['missing', 'open'], true)));
+
+                $cellDetail = ($cellPatient !== null && $cellOccasion !== null)
+                    ? ($vkCells[$cellPatient][$cellOccasion] ?? null) : null;
             @endphp
+
+            <style>
+                .vk-scroll{overflow-x:auto}
+                table.vk{border-collapse:separate;border-spacing:0;width:100%;min-width:640px}
+                table.vk .cnr{position:sticky;left:0;z-index:2;background:var(--nx-surface);border-right:1px solid var(--nx-line-strong);border-bottom:1px solid var(--nx-line-strong);min-width:190px;padding:8px 12px;font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:var(--nx-faint);font-weight:600}
+                table.vk thead .ch{border-bottom:1px solid var(--nx-line-strong);padding:8px 10px;text-align:left;white-space:nowrap;font-weight:640;font-size:.84rem;vertical-align:bottom}
+                table.vk tbody .nc{position:sticky;left:0;z-index:1;background:var(--nx-surface);border-right:1px solid var(--nx-line-strong);border-bottom:1px solid var(--nx-line);padding:9px 12px;min-width:190px}
+                table.vk tbody tr:hover .nc{background:var(--nx-hover)}
+                table.vk td.c{border-bottom:1px solid var(--nx-line);border-right:1px solid var(--nx-line);padding:6px 8px}
+                table.vk td.c.hit{cursor:pointer} table.vk td.c.hit:hover{background:var(--nx-hover)}
+                .vk-nm{font-weight:600;font-size:.9rem} .vk-role{color:var(--nx-muted);font-size:.76rem;margin-top:1px}
+                .kchip{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:4px 8px;font-size:.78rem;white-space:nowrap}
+                .kchip.miss{border:1px dashed #b58a4a} .kchip .d{width:7px;height:7px;border-radius:50%;flex:none}
+                .kchip .t{font-weight:600} .kchip .dt{font-variant-numeric:tabular-nums;font-size:.74rem;opacity:.75}
+                .vk-li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--nx-line)}
+                .vk-li:last-child{border-bottom:0}
+                .vk-li .who{min-width:170px} .vk-li .who .n{font-weight:600} .vk-li .who .r{font-size:.76rem;color:var(--nx-muted)}
+                .vk-li .an{flex:1;font-size:.86rem}
+            </style>
+
             <x-nx-section icon="heroicon-o-shield-check" title="Vorsorgekartei"
-                          description="Arbeitsmedizinische Vorsorge je Beschäftigtem (inkl. Abteilungen) — wer muss zum Termin? Klick springt in die Akte."
+                          description="Soll aus der Tätigkeit, Ist aus der Vorsorge — je Beschäftigtem (inkl. Abteilungen). Zelle anklicken für Details, Akte-Link springt in den Patienten."
                           :hint="$kartei['employees_action'].' / '.$kartei['employees_total']">
 
-                {{-- Kopfzahl: X von Y müssen zur Vorsorge --}}
+                {{-- Kopfzahl + Zähler --}}
                 <x-nx-card>
                     <div class="flex flex-wrap items-center justify-between gap-4">
                         <div>
@@ -222,48 +266,134 @@
                         <div class="flex items-center gap-2">
                             @foreach(['overdue','missing','due','open'] as $s)
                                 <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                                      style="color:{{ $statusMeta[$s]['color'] }};background:{{ $statusMeta[$s]['bg'] }}">
-                                    {{ $c[$s] }} {{ $statusMeta[$s]['label'] }}
+                                      style="color:{{ $statusMeta[$s]['color'] }};background:{{ $statusMeta[$s]['bg'] === 'transparent' ? 'rgba(124,58,237,.10)' : $statusMeta[$s]['bg'] }}">
+                                    {{ $c[$s] }} {{ ucfirst($statusMeta[$s]['label']) }}
                                 </span>
                             @endforeach
                         </div>
                     </div>
                 </x-nx-card>
 
-                @if(empty($kartei['rows']))
+                @if(empty($rows))
                     <x-nx-card>
                         <x-nx-empty icon="heroicon-o-shield-check">
                             Keine Vorsorgen an diesem Betrieb erfasst. Vorsorgen entstehen aus der Gefährdungsbeurteilung oder je Beschäftigtem im Arbeitsmedizin-Modul.
                         </x-nx-empty>
                     </x-nx-card>
                 @else
-                    <x-nx-card flush class="divide-y divide-[color:var(--nx-line)]">
-                        @foreach($kartei['rows'] as $r)
-                            <a href="{{ $r['url'] }}" wire:navigate
-                               class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[color:var(--nx-hover)]">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-2 h-2 rounded-full shrink-0"
-                                          style="background:{{ ($statusMeta[$r['status']] ?? $statusMeta['ok'])['color'] }}"></span>
-                                    <span class="truncate text-[color:var(--nx-text)]">{{ $r['patient_name'] }}</span>
-                                    @if(!empty($r['position']))
-                                        <span class="text-xs text-[color:var(--nx-faint)] shrink-0">{{ $r['position'] }}</span>
-                                    @endif
-                                </span>
-                                <span class="flex items-center gap-3 shrink-0">
-                                    @if(!empty($r['occasion']))
-                                        <span class="hidden md:inline text-xs text-[color:var(--nx-muted)] truncate max-w-[16rem]">{{ $r['occasion'] }}</span>
-                                    @endif
-                                    @if(!empty($r['care_type_label']))
-                                        <span class="hidden sm:inline text-[10px] uppercase tracking-wide text-[color:var(--nx-faint)]">{{ $r['care_type_label'] }}</span>
-                                    @endif
-                                    <span class="text-xs tabular-nums" style="color:{{ ($statusMeta[$r['status']] ?? $statusMeta['ok'])['color'] }}">
-                                        {{ $r['next_due'] ? \Illuminate\Support\Carbon::parse($r['next_due'])->format('d.m.Y') : 'offen' }}
-                                    </span>
-                                    @svg('heroicon-o-chevron-right', 'w-4 h-4 text-[color:var(--nx-faint)]')
-                                </span>
-                            </a>
+                    {{-- Perspektiven --}}
+                    <div class="flex gap-1 border-b border-[color:var(--nx-line)] -mt-1">
+                        @foreach(['matrix' => 'Matrix · Belegschaft', 'zeit' => 'Zeitachse', 'ueber' => 'Überfällig'] as $k => $lbl)
+                            <button wire:click="setKarteiView('{{ $k }}')"
+                                    class="px-4 py-2 -mb-px text-sm font-semibold border-b-2 {{ $karteiView === $k ? 'border-[color:var(--nx-text)] text-[color:var(--nx-text)]' : 'border-transparent text-[color:var(--nx-faint)] hover:text-[color:var(--nx-muted)]' }}">
+                                {{ $lbl }}@if($k === 'ueber' && $c['overdue'])<span class="ml-1.5 text-xs font-bold rounded-full px-1.5 py-0.5" style="color:#b42318;background:rgba(180,35,24,.12)">{{ $c['overdue'] }}</span>@endif
+                            </button>
                         @endforeach
-                    </x-nx-card>
+                    </div>
+
+                    {{-- Drill-in-Detail (inline) --}}
+                    @if($cellDetail)
+                        @php $m = $statusMeta[$cellDetail['status']] ?? $statusMeta['ok']; @endphp
+                        <x-nx-card>
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div class="flex items-center gap-4">
+                                    <div>
+                                        <div class="font-semibold text-[color:var(--nx-text)]">{{ $cellDetail['patient_name'] }}</div>
+                                        <div class="text-sm text-[color:var(--nx-muted)]">{{ $cellDetail['occasion'] ?? '—' }} · {{ $cellDetail['care_type_label'] ?? '' }}</div>
+                                    </div>
+                                    <span class="kchip" style="color:{{ $m['color'] }};background:{{ $m['bg'] === 'transparent' ? 'rgba(124,58,237,.10)' : $m['bg'] }}">
+                                        <span class="d" style="background:{{ $m['color'] }}"></span><span class="t">{{ ucfirst($m['label']) }}</span>
+                                        @if($fmt($cellDetail['next_due'] ?? null))<span class="dt">· {{ \Illuminate\Support\Carbon::parse($cellDetail['next_due'])->format('d.m.Y') }}</span>@endif
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <x-nx-button variant="primary" size="sm" :href="$cellDetail['url']" wire:navigate>Zur Akte</x-nx-button>
+                                    <x-nx-button variant="ghost" size="sm" wire:click="closeCell">Schließen</x-nx-button>
+                                </div>
+                            </div>
+                            <div class="mt-3 text-xs text-[color:var(--nx-faint)] bg-[color:var(--nx-hover)] rounded-md px-2.5 py-1.5">🔒 Nur Anlass, Art und Frist — Befunde bleiben in der Akte (Schweigepflicht).</div>
+                        </x-nx-card>
+                    @endif
+
+                    {{-- MATRIX --}}
+                    @if($karteiView === 'matrix')
+                        <x-nx-card flush class="p-0">
+                            <div class="vk-scroll">
+                                <table class="vk">
+                                    <thead><tr>
+                                        <th class="cnr">Beschäftigte:r · Tätigkeit</th>
+                                        @foreach($vkOccasions as $occ)<th class="ch">{{ $occ }}</th>@endforeach
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach($vkPatients as $p)
+                                            <tr>
+                                                <td class="nc"><div class="vk-nm">{{ $p['name'] }}</div><div class="vk-role">{{ $p['position'] ?? '—' }}</div></td>
+                                                @foreach($vkOccasions as $occ)
+                                                    @php $r = $vkCells[$p['id']][$occ] ?? null; @endphp
+                                                    @if($r)
+                                                        @php $m = $statusMeta[$r['status']] ?? $statusMeta['ok']; @endphp
+                                                        <td class="c hit" wire:click="openCell({{ $p['id'] }}, @js($occ))">
+                                                            <span class="kchip {{ ($r['status'] ?? '') === 'missing' ? 'miss' : '' }}" style="color:{{ $m['color'] }};background:{{ $m['bg'] }}">
+                                                                <span class="d" style="background:{{ $m['color'] }}"></span><span class="t">{{ $m['label'] }}</span>@if($fmt($r['next_due'] ?? null))<span class="dt">{{ $fmt($r['next_due']) }}</span>@endif
+                                                            </span>
+                                                        </td>
+                                                    @else
+                                                        <td class="c"><span class="text-[color:var(--nx-faint)] pl-2">–</span></td>
+                                                    @endif
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </x-nx-card>
+                        <div class="text-xs text-[color:var(--nx-faint)]">↻ Geschlossener Loop: Tätigkeit setzt das Soll → Termin → Bescheinigung schreibt die nächste Frist zurück in die Kartei.</div>
+
+                    {{-- ZEITACHSE --}}
+                    @elseif($karteiView === 'zeit')
+                        @foreach(['overdue' => ['Überfällig', $vkUeber], 'due' => ['Fällig ≤ 60 Tage', $vkDue], 'gap' => ['Soll-Lücke / ohne Frist', $vkGap]] as $bk => $def)
+                            @if(!empty($def[1]))
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1.5 mt-1">
+                                        <span class="font-semibold {{ $bk === 'overdue' ? 'text-[#b42318]' : 'text-[color:var(--nx-text)]' }}">{{ $def[0] }}</span>
+                                        <span class="text-xs text-[color:var(--nx-muted)] bg-[color:var(--nx-hover)] rounded-full px-2">{{ count($def[1]) }}</span>
+                                    </div>
+                                    <x-nx-card>
+                                        @foreach($def[1] as $r)
+                                            @php $m = $statusMeta[$r['status']] ?? $statusMeta['ok']; @endphp
+                                            <div class="vk-li">
+                                                <div class="tabular-nums text-sm font-bold" style="min-width:72px;color:{{ $bk === 'overdue' ? '#b42318' : 'var(--nx-text)' }}">{{ $fmt($r['next_due'] ?? null) ?? '—' }}</div>
+                                                <div class="who"><div class="n">{{ $r['patient_name'] }}</div><div class="r">{{ $r['position'] ?? '—' }}</div></div>
+                                                <div class="an">{{ $r['occasion'] ?? '—' }} <span class="text-[color:var(--nx-faint)]">· {{ $r['care_type_label'] ?? '' }}</span></div>
+                                                <span class="kchip {{ ($r['status'] ?? '') === 'missing' ? 'miss' : '' }}" style="color:{{ $m['color'] }};background:{{ $m['bg'] }}"><span class="d" style="background:{{ $m['color'] }}"></span><span class="t">{{ $m['label'] }}</span></span>
+                                                <a href="{{ $r['url'] }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
+                                            </div>
+                                        @endforeach
+                                    </x-nx-card>
+                                </div>
+                            @endif
+                        @endforeach
+                        @if(empty($vkUeber) && empty($vkDue) && empty($vkGap))
+                            <x-nx-card><x-nx-empty icon="heroicon-o-calendar-days">Nichts fällig oder offen — alles im grünen Bereich.</x-nx-empty></x-nx-card>
+                        @endif
+
+                    {{-- ÜBERFÄLLIG --}}
+                    @else
+                        <x-nx-card>
+                            @if(empty($vkUeber))
+                                <x-nx-empty icon="heroicon-o-check-circle">Keine überfälligen Vorsorgen. 🎉</x-nx-empty>
+                            @else
+                                @foreach($vkUeber as $r)
+                                    <div class="vk-li">
+                                        <div class="who"><div class="n">{{ $r['patient_name'] }}</div><div class="r">{{ $r['position'] ?? '—' }}</div></div>
+                                        <div class="an">{{ $r['occasion'] ?? '—' }} <span class="text-[color:var(--nx-faint)]">· {{ $r['care_type_label'] ?? '' }}</span></div>
+                                        <div class="text-sm font-bold text-[#b42318] tabular-nums">seit {{ $fmt($r['next_due'] ?? null) ?? '—' }}</div>
+                                        <a href="{{ $r['url'] }}" wire:navigate class="text-sm font-semibold hover:underline">Akte →</a>
+                                    </div>
+                                @endforeach
+                            @endif
+                        </x-nx-card>
+                    @endif
                 @endif
             </x-nx-section>
         @endif
