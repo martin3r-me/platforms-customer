@@ -3,7 +3,6 @@
 namespace Platform\Customer;
 
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Livewire;
@@ -40,7 +39,7 @@ class CustomerServiceProvider extends ServiceProvider
         if (
             config()->has('customer.routing') &&
             config()->has('customer.navigation') &&
-            Schema::hasTable('modules')
+            PlatformCore::modulesTableExists()
         ) {
             PlatformCore::registerModule([
                 'key'        => 'customer',
