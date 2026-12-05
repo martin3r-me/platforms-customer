@@ -13,6 +13,9 @@ use Platform\Organization\Models\OrganizationEntityType;
  */
 class Companies
 {
+    /** Entity-Typen, die im Betriebsbaum nicht als Knoten erscheinen. */
+    private const NON_STRUCTURAL_TYPES = ['person', 'role', 'agent', 'system_agent'];
+
     public static function customerTypeId(): ?int
     {
         return OrganizationEntityType::query()->where('code', 'external_customer')->value('id');
@@ -39,6 +42,10 @@ class Companies
             ->forTeam($teamId)
             ->with('type')
             ->get(['id', 'name', 'parent_entity_id', 'entity_type_id']);
+
+        // Nur Struktur (Betriebe, Standorte, Abteilungen) — Personen/Rollen/Agenten sind keine
+        // Knoten des Betriebsbaums; Mitarbeitende hängen über Beschäftigungen an den Knoten.
+        $entities = $entities->reject(fn ($e) => in_array($e->type?->code, self::NON_STRUCTURAL_TYPES, true));
 
         $byParent = $entities->groupBy('parent_entity_id');
         $roots = $entities->where('entity_type_id', (int) $customerTypeId)->sortBy('name')->values();
