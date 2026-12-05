@@ -11,6 +11,8 @@ use Platform\Customer\Support\Companies;
 use Platform\Customer\Support\CompanySections;
 use Platform\Customer\Services\CompanyPatientRegistry;
 use Platform\Customer\Services\CompanyProvisionRegistry;
+use Illuminate\Database\Eloquent\Model;
+use Platform\Core\Livewire\Concerns\HasPageContext;
 
 /**
  * Betrieb/Abteilung-Detail — eine Komponente, mehrere EIGENE Routen. Der Abschnitt
@@ -20,6 +22,8 @@ use Platform\Customer\Services\CompanyProvisionRegistry;
  */
 class Show extends Component
 {
+    use HasPageContext;
+
     #[Locked]
     public int $entityId;
 
@@ -114,6 +118,20 @@ class Show extends Component
     {
         $this->entityId = $this->resolve($company)->id;
         $this->section = CompanySections::keyForRoute(request()->route()?->getName() ?? '');
+    }
+
+    protected function pageContext(): ?Model
+    {
+        return $this->resolve($this->entityId);
+    }
+
+    protected function pageContextOptions(): array
+    {
+        return [
+            'url' => route('customer.companies.show', $this->entityId),
+            'source' => 'customer.companies.view',
+            'apps' => ['links' => false],
+        ];
     }
 
     protected function resolve(int $id): OrganizationEntity

@@ -11,6 +11,8 @@ use Platform\Customer\Enums\MeasureType;
 use Platform\Customer\Models\Hazard;
 use Platform\Customer\Models\RiskAssessment;
 use Platform\Customer\Support\HazardCatalog;
+use Illuminate\Database\Eloquent\Model;
+use Platform\Core\Livewire\Concerns\HasPageContext;
 
 /**
  * Gefährdungsbeurteilung-Detail — Stammdaten + strukturierte Erfassung einzelner
@@ -18,6 +20,8 @@ use Platform\Customer\Support\HazardCatalog;
  */
 class Show extends Component
 {
+    use HasPageContext;
+
     #[Locked]
     public int $assessmentId;
 
@@ -42,6 +46,19 @@ class Show extends Component
     public function mount(int $riskAssessment): void
     {
         $this->assessmentId = $this->resolve($riskAssessment)->id;
+    }
+
+    protected function pageContext(): ?Model
+    {
+        return $this->resolve($this->assessmentId);
+    }
+
+    protected function pageContextOptions(): array
+    {
+        return [
+            'url' => route('customer.risk-assessments.show', $this->assessmentId),
+            'source' => 'customer.risk-assessments.view',
+        ];
     }
 
     /** Kontext an den sifa-Dienst (Port) → Kandidaten. */

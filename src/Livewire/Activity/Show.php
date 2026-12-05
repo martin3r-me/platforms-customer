@@ -7,6 +7,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Platform\Customer\Models\Activity;
 use Platform\Customer\Models\ActivityRequirement;
+use Illuminate\Database\Eloquent\Model;
+use Platform\Core\Livewire\Concerns\HasPageContext;
 
 /**
  * Tätigkeit-Detail — pflegt das Vorsorge-Soll (kuratierte Anforderungen). Funktioniert OHNE
@@ -15,6 +17,8 @@ use Platform\Customer\Models\ActivityRequirement;
  */
 class Show extends Component
 {
+    use HasPageContext;
+
     #[Locked]
     public int $activityId;
 
@@ -30,6 +34,19 @@ class Show extends Component
         $this->form = [
             'name'      => $model->name,
             'kldb_code' => (string) ($model->kldb_code ?? ''),
+        ];
+    }
+
+    protected function pageContext(): ?Model
+    {
+        return $this->resolve($this->activityId);
+    }
+
+    protected function pageContextOptions(): array
+    {
+        return [
+            'url' => route('customer.activities.show', $this->activityId),
+            'source' => 'customer.activities.view',
         ];
     }
 
